@@ -212,6 +212,9 @@ function elements(part: StructurePart) {
 
 - 知らないプロパティは許す形式なので、どの型にも `[k: string]: unknown` が付いています。後工程が項目を足した JSON も、同じ型で扱えます。
 - 件数（`minItems` / `maxItems`）は型に出ません。`source` は `string[]` です。件数はスキーマの検証で確かめてください。
+- 型で表せない約束があります。ID の書式（`pattern`）、`sha256` の書式、`minimum` などです。たとえば `SectionId` は `string` で、`"s1.2"` も `"abc"` も型検査を通ります。
+  これらは型検査では見つからず、スキーマの検証でだけ見つかります。
+  外から受け取ったデータ（ファイルや通信で読んだ JSON）は、型を付けるだけでなく、スキーマで検証してください。
 - 日本語の `description` は、JSDoc として残してあります。
 
 ## 使い方（npm を使わない言語）
