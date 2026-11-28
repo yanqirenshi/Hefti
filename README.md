@@ -109,6 +109,29 @@ Rust では、`include_str!` でスキーマをバイナリに埋め込み、`js
 | `deep_book` | 見出しが 7 段まで入れ子になる本 |
 | `merged_table_book` | 結合セル（`row_span` / `col_span`）を含む表 |
 
+`examples/invalid/` には、スキーマに通らない見本があります。
+`sized_book` を 1 か所だけ壊したもので、1 ファイルに違反が 1 つです。
+ファイル名が違反の内容を表します。
+
+| フォルダ | 検証に使うスキーマ | ファイル名 |
+|---|---|---|
+| `index/` | `structure-index.schema.json` | `<違反>.json`（例: `no_sha256.json`、`toc_level_0.json`） |
+| `part/` | `structure-part.schema.json` | `<要素の種類>--<違反>.json`（例: `paragraph--no_sentences.json`）。ファイル全体の違反は `file_<違反>.json` |
+
+ほかの言語の実装では、`examples/valid/` がすべて通り、`examples/invalid/` がすべて拒否されることを確かめてください。
+
+## 開発
+
+```sh
+npm install
+npm test                          # スキーマ自体・見本・index.js のテスト（test/）
+node scripts/build-index.mjs      # schema/ から index.js を作り直す
+node scripts/build-invalid.mjs    # examples/valid/sized_book から examples/invalid/ を作り直す
+```
+
+`examples/invalid/` は生成したものをコミットしています。
+壊し方を変えるときは `scripts/build-invalid.mjs` を直して作り直してください（作り直し忘れは `npm test` が見つけます）。
+
 ## ライセンス
 
 MIT
