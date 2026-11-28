@@ -16,3 +16,29 @@ export const structureIndexSchema: JsonSchema;
 
 /** structure/<版>/ の分けたファイル（001_front.json、002_s1.json など）のスキーマ（schema/structure-part.schema.json）。 */
 export const structurePartSchema: JsonSchema;
+
+export type {
+  Ancestor,
+  BodyNode,
+  Caption,
+  Cell,
+  Decoration,
+  FileEntry,
+  Figure,
+  FrontNode,
+  FrontPart,
+  List,
+  ListItem,
+  PageInfo,
+  Paragraph,
+  Section,
+  SectionId,
+  SectionPart,
+  SectionRef,
+  Sentence,
+  Source,
+  StructureIndex,
+  StructurePart,
+  Table,
+  TocNode,
+} from "./types.d.ts";

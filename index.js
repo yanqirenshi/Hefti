@@ -154,7 +154,7 @@ export const structureIndexSchema = {
   ],
   "$defs": {
     "sectionId": {
-      "description": "セクションの ID。出現順の連番で、入れ子の深さだけ「.」で区切る（s1 / s1.2 / s10.1.1）。ID は structure を実行したときに決まる名前で、位置を表す番号ではない。",
+      "description": "セクションの ID。出現順の連番で、入れ子の深さだけ「.」で区切る（s1 / s1.2 / s10.1.1）。ID は原本を作ったときに決まる名前で、位置を表す番号ではない。",
       "type": "string",
       "pattern": "^s[0-9]+(\\.[0-9]+)*$"
     },
@@ -304,7 +304,7 @@ export const structurePartSchema = {
   },
   "$defs": {
     "sectionId": {
-      "description": "セクションの ID。出現順の連番で、入れ子の深さだけ「.」で区切る（s1 / s1.2 / s10.1.1）。ID は structure を実行したときに決まる名前で、位置を表す番号ではない。",
+      "description": "セクションの ID。出現順の連番で、入れ子の深さだけ「.」で区切る（s1 / s1.2 / s10.1.1）。ID は原本を作ったときに決まる名前で、位置を表す番号ではない。",
       "type": "string",
       "pattern": "^s[0-9]+(\\.[0-9]+)*$"
     },

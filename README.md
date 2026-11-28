@@ -134,6 +134,7 @@ original を元に版（`structure/<別の名前>/`）を作る後工程（Melta
 パッケージの版番号のメジャーは、データ形式の版（JSON の `version`）と同じです。
 いまの形式は `version: 2` なので、`2.x.y` が対応します。
 形式を壊す変更をしたときは、`version` とメジャーを一緒に上げます。
+メジャーはデータ形式の版です。型（`types.d.ts`）だけの変更は、マイナーで扱います。
 
 ## 使い方（npm）
 
@@ -164,6 +165,57 @@ import index from "@yanqirenshi/hefti/schema/structure-index.schema.json" with {
 
 > 補足：ajv の `strict: true`（`strictTypes` を含む）では、`structure-part.schema.json` の `then` の中の `maxItems` に「`type` が無い」と警告されます。
 > 検証の結果は変わらないので、`new Ajv2020({ strictTypes: false })` にするか、既定の設定で使ってください。
+
+## TypeScript の型
+
+スキーマから生成した型（`types.d.ts`）を、パッケージに入れています。
+型は `import type` で読めます。
+
+```ts
+import type { StructureIndex, StructurePart, BodyNode } from "@yanqirenshi/hefti";
+```
+
+主な型は、次のとおりです。
+
+| 型 | 内容 |
+|---|---|
+| `StructureIndex` | `index.json`。`pages`（`PageInfo`）・`files`（`FileEntry`）・`toc`（`TocNode`）を持つ |
+| `StructurePart` | 分けたファイル。`FrontPart`（`id` が `null`、`body` は本文の要素）か `SectionPart`（`body` はセクション 1 つ） |
+| `BodyNode` | セクションの `children` に入る要素。`Section`・`SectionRef`・`Paragraph`・`List`・`Figure`・`Caption`・`Table` の共用体 |
+| `FrontNode` | `001_front.json` の `body` に入る要素（`BodyNode` からセクションと `SectionRef` を除いたもの） |
+
+要素は `type` で絞り込めます（判別共用体）。
+`default` で `never` になるので、種類が増えたときに型検査で気づけます。
+
+```ts
+function text(node: BodyNode): string {
+  switch (node.type) {
+    case "section":     return node.title;
+    case "section_ref": return node.title;
+    case "paragraph":   return node.sentences.map((s) => s.text).join("");
+    case "list":        return node.items.map((i) => i.sentences.map((s) => s.text).join("")).join("
+");
+    case "figure":      return node.text.join("");
+    case "caption":     return node.text;
+    case "table":       return node.cells.map((c) => c.text).join("	");
+    default: {
+      const unreachable: never = node;
+      return unreachable;
+    }
+  }
+}
+
+function elements(part: StructurePart) {
+  return part.id === null ? part.body : part.body[0].children; // FrontPart か SectionPart かで決まる
+}
+```
+
+- 知らないプロパティは許す形式なので、どの型にも `[k: string]: unknown` が付いています。後工程が項目を足した JSON も、同じ型で扱えます。
+- 件数（`minItems` / `maxItems`）は型に出ません。`source` は `string[]` です。件数はスキーマの検証で確かめてください。
+- 型で表せない約束があります。ID の書式（`pattern`）、`sha256` の書式、`minimum` などです。たとえば `SectionId` は `string` で、`"s1.2"` も `"abc"` も型検査を通ります。
+  これらは型検査では見つからず、スキーマの検証でだけ見つかります。
+  外から受け取ったデータ（ファイルや通信で読んだ JSON）は、型を付けるだけでなく、スキーマで検証してください。
+- 日本語の `description` は、JSDoc として残してあります。
 
 ## 使い方（npm を使わない言語）
 
@@ -232,8 +284,13 @@ Rust では、`include_str!` でスキーマをバイナリに埋め込み、`js
 npm install
 npm test                          # スキーマ自体・見本・index.js のテスト（test/）
 node scripts/build-index.mjs      # schema/ から index.js を作り直す
+node scripts/build-types.mjs      # schema/ から types.d.ts を作り直す（npm run build は両方）
 node scripts/build-invalid.mjs    # examples/valid/sized_book から examples/invalid/ を作り直す
 ```
+
+`index.js` と `types.d.ts` も、生成したものをコミットしています。
+スキーマを直したときは、`npm run build` で作り直してください。
+`types.d.ts` は、`json-schema-to-typescript` と `typescript` の版を固定して作るので、同じスキーマからは同じ内容になります。
 
 `examples/invalid/` は生成したものをコミットしています。
 壊し方を変えるときは `scripts/build-invalid.mjs` を直して作り直してください（作り直し忘れは `npm test` が見つけます）。
