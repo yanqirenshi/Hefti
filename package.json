@@ -1,0 +1,33 @@
+{
+  "name": "@yanqirenshi/hefti",
+  "version": "2.0.0",
+  "description": "JSON Schema for structured book JSON (structure/<edition>/): index.json and the per-section part files",
+  "keywords": ["json-schema", "book", "structure"],
+  "author": "yanqirenshi",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yanqirenshi/Hefti.git"
+  },
+  "type": "module",
+  "files": ["schema", "examples", "index.js", "index.d.ts"],
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./schema/*.json": "./schema/*.json",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "node scripts/build-index.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "ajv": "^8.17.1"
+  }
+}
