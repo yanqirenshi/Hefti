@@ -1,6 +1,6 @@
 {
   "name": "@yanqirenshi/hefti",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "JSON Schema for structured book JSON (structure/<edition>/): index.json and the per-section part files",
   "keywords": [
     "json-schema",
@@ -37,7 +37,8 @@
   },
   "scripts": {
     "build": "node scripts/build-index.mjs && node scripts/build-types.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "prepublishOnly": "npm test"
   },
   "devDependencies": {
     "ajv": "^8.17.1",
