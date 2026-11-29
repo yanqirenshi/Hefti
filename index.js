@@ -5,7 +5,7 @@ export const structureIndexSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/yanqirenshi/Hefti/schema/structure-index.schema.json",
   "title": "structure/<版>/index.json",
-  "description": "書籍の構造化 JSON（structure/<版>/）の index.json の形式。structure/ の下の版（OCR の結果から作る原本の original や、それを編集した版）は、どれも同じ形式を使う。全体の情報・ページの情報・ファイルの一覧・目次を持つ。分けたファイルの形式は structure-part.schema.json。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。このスキーマでは確かめられない約束（ID が structure/ 全体で重複しない、section_ref の先のファイルがある、index.json の files と実際のファイルが合う、など）は、読み込む側のプログラムが確かめます。",
+  "description": "書籍の構造化 JSON（structure/<版>/）の index.json の形式。structure/ の下の版（元のデータから作る原本の original や、それを編集した版）は、どれも同じ形式を使う。全体の情報・ページの情報・ファイルの一覧・目次を持つ。分けたファイルの形式は structure-part.schema.json。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。このスキーマでは確かめられない約束（ID が structure/ 全体で重複しない、section_ref の先のファイルがある、index.json の files と実際のファイルが合う、など）は、読み込む側のプログラムが確かめます。",
   "type": "object",
   "properties": {
     "version": {
@@ -42,7 +42,7 @@ export const structureIndexSchema = {
     },
     "pages": {
       "type": "array",
-      "description": "ページの一覧（白紙のページを除く、読み順）。柱・ノンブルは本文に入れず、ここに残す。",
+      "description": "ページの一覧（読み順）。ページは、元のデータの区切り。スキャンした本では、白紙を除いたページで、柱・ノンブルは本文に入れず、ここに残す。ページを持たない元データでは、原本を作る道具が決めた区切り。",
       "items": {
         "type": "object",
         "description": "ページ 1 つ。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。",
@@ -57,14 +57,14 @@ export const structureIndexSchema = {
               "ok",
               "ocr_failed"
             ],
-            "description": "OCR の結果。ok は成功、ocr_failed は縮小してやり直しても OCR できなかったページ。"
+            "description": "そのページを読み取れたか。ok は成功。ocr_failed は、スキャンした本で、縮小してやり直しても OCR できなかったページ。OCR をしない元データでは、ok にする。"
           },
           "decorations": {
             "type": "array",
-            "description": "そのページの柱・ノンブルなど、本文ではないもの（読み順）。",
+            "description": "そのページの、本文ではないもの（読み順）。スキャンした本の柱・ノンブルなど。無ければ空の配列。",
             "items": {
               "type": "object",
-              "description": "柱・ノンブル 1 つ。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。",
+              "description": "本文ではないもの 1 つ（柱・ノンブルなど）。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。",
               "properties": {
                 "type": {
                   "enum": [
@@ -200,7 +200,7 @@ export const structureIndexSchema = {
     },
     "edition": {
       "type": "object",
-      "description": "この版の情報。original（OCR の結果から作る原本）には無く、original を元に直した版にある。どの版を元に、だれが、いつ作ったかと、元の版から消した ID を持つ。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。",
+      "description": "この版の情報。original（元のデータから作る原本）には無く、original を元に直した版にある。どの版を元に、だれが、いつ作ったかと、元の版から消した ID を持つ。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。",
       "properties": {
         "name": {
           "description": "版の名前。structure/ の下のフォルダの名前と同じ（例: 01_ocr-fix）。",
@@ -604,7 +604,7 @@ export const structurePartSchema = {
         },
         "text": {
           "type": "array",
-          "description": "図の中に書かれている文字（OCR の結果）。",
+          "description": "図の中に書かれている文字。スキャンした本では、OCR の結果。",
           "items": {
             "description": "図の中の 1 まとまりの文字。",
             "type": "string"
@@ -699,7 +699,7 @@ export const structurePartSchema = {
             "null"
           ],
           "minimum": 0,
-          "description": "OCR が数えた行数。分からないときは null。セルの位置から求めた大きさと違うことがある。"
+          "description": "元のデータが示す行数（スキャンした本では、OCR が数えた行数）。分からないときは null。セルの位置から求めた大きさと違うことがある。"
         },
         "n_col": {
           "type": [
@@ -707,7 +707,7 @@ export const structurePartSchema = {
             "null"
           ],
           "minimum": 0,
-          "description": "OCR が数えた列数。分からないときは null。"
+          "description": "元のデータが示す列数（スキャンした本では、OCR が数えた列数）。分からないときは null。"
         },
         "cells": {
           "type": "array",

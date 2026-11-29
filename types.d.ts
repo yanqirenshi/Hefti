@@ -6,7 +6,7 @@
 export type SectionId = string;
 
 /**
- * 書籍の構造化 JSON（structure/<版>/）の index.json の形式。structure/ の下の版（OCR の結果から作る原本の original や、それを編集した版）は、どれも同じ形式を使う。全体の情報・ページの情報・ファイルの一覧・目次を持つ。分けたファイルの形式は structure-part.schema.json。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。このスキーマでは確かめられない約束（ID が structure/ 全体で重複しない、section_ref の先のファイルがある、index.json の files と実際のファイルが合う、など）は、読み込む側のプログラムが確かめます。
+ * 書籍の構造化 JSON（structure/<版>/）の index.json の形式。structure/ の下の版（元のデータから作る原本の original や、それを編集した版）は、どれも同じ形式を使う。全体の情報・ページの情報・ファイルの一覧・目次を持つ。分けたファイルの形式は structure-part.schema.json。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。このスキーマでは確かめられない約束（ID が structure/ 全体で重複しない、section_ref の先のファイルがある、index.json の files と実際のファイルが合う、など）は、読み込む側のプログラムが確かめます。
  */
 export interface StructureIndex {
   /**
@@ -36,7 +36,7 @@ export interface StructureIndex {
    */
   split_chars: number;
   /**
-   * ページの一覧（白紙のページを除く、読み順）。柱・ノンブルは本文に入れず、ここに残す。
+   * ページの一覧（読み順）。ページは、元のデータの区切り。スキャンした本では、白紙を除いたページで、柱・ノンブルは本文に入れず、ここに残す。ページを持たない元データでは、原本を作る道具が決めた区切り。
    */
   pages: PageInfo[];
   /**
@@ -59,17 +59,17 @@ export interface PageInfo {
    */
   id: string;
   /**
-   * OCR の結果。ok は成功、ocr_failed は縮小してやり直しても OCR できなかったページ。
+   * そのページを読み取れたか。ok は成功。ocr_failed は、スキャンした本で、縮小してやり直しても OCR できなかったページ。OCR をしない元データでは、ok にする。
    */
   status: "ok" | "ocr_failed";
   /**
-   * そのページの柱・ノンブルなど、本文ではないもの（読み順）。
+   * そのページの、本文ではないもの（読み順）。スキャンした本の柱・ノンブルなど。無ければ空の配列。
    */
   decorations: Decoration[];
   [k: string]: unknown;
 }
 /**
- * 柱・ノンブル 1 つ。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。
+ * 本文ではないもの 1 つ（柱・ノンブルなど）。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。
  */
 export interface Decoration {
   /**
@@ -128,7 +128,7 @@ export interface TocNode {
   [k: string]: unknown;
 }
 /**
- * この版の情報。original（OCR の結果から作る原本）には無く、original を元に直した版にある。どの版を元に、だれが、いつ作ったかと、元の版から消した ID を持つ。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。
+ * この版の情報。original（元のデータから作る原本）には無く、original を元に直した版にある。どの版を元に、だれが、いつ作ったかと、元の版から消した ID を持つ。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。
  */
 export interface Edition {
   /**
@@ -328,7 +328,7 @@ export interface Figure {
    */
   src: string | null;
   /**
-   * 図の中に書かれている文字（OCR の結果）。
+   * 図の中に書かれている文字。スキャンした本では、OCR の結果。
    *
    * Items: 図の中の 1 まとまりの文字。
    */
@@ -402,11 +402,11 @@ export interface Table {
    */
   id: string;
   /**
-   * OCR が数えた行数。分からないときは null。セルの位置から求めた大きさと違うことがある。
+   * 元のデータが示す行数（スキャンした本では、OCR が数えた行数）。分からないときは null。セルの位置から求めた大きさと違うことがある。
    */
   n_row: number | null;
   /**
-   * OCR が数えた列数。分からないときは null。
+   * 元のデータが示す列数（スキャンした本では、OCR が数えた列数）。分からないときは null。
    */
   n_col: number | null;
   /**
