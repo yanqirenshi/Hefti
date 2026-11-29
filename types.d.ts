@@ -352,7 +352,7 @@ export interface FigureOrigin {
    */
   edition: string;
   /**
-   * 元の版の要素の ID の一覧。足した文は空。分けた文は、元の文の ID を持つ。表のセルでは、表の ID。
+   * 元の版の図の ID の一覧。
    *
    * Items: 元の版の要素の ID。
    */

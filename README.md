@@ -268,6 +268,11 @@ function elements(part: StructurePart) {
 - 型で表せない約束があります。ID の書式（`pattern`）、`sha256` の書式、`minimum` などです。たとえば `SectionId` は `string` で、`"s1.2"` も `"abc"` も型検査を通ります。
   これらは型検査では見つからず、スキーマの検証でだけ見つかります。
   外から受け取ったデータ（ファイルや通信で読んだ JSON）は、型を付けるだけでなく、スキーマで検証してください。
+- 版（`edition`）の約束にも、型で表せないものがあります。
+  - `note` や `notes` があれば `origin` が要る約束（`dependentRequired`）。型の上では、`note` と `origin` を別々に省略できます。
+  - 図の `notes` のキーの書式（`propertyNames`）、`retired_ids` の重複不可（`uniqueItems`）、`name`・`base` の空文字不可（`minLength`）。
+  - これらは、スキーマの検証で確かめてください。
+  - `created_at` の `pattern` は桁の形だけを見ています。13 月のようなありえない日時は拒否しません。日時として正しいかは、読む側で確かめてください。
 - 日本語の `description` は、JSDoc として残してあります。
 
 ## 使い方（npm を使わない言語）
