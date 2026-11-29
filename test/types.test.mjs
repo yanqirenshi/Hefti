@@ -5,6 +5,7 @@
 // 4. 絞り込み（test-d/narrowing.ts）
 // 5. 拒否すべきものを拒否する（test-d/rejects.ts の @ts-expect-error）
 // 6. 知らないプロパティを足しても代入できる（test-d/unknown-properties.ts）
+//    版の型（test-d/editions.ts）と、examples/editions/ の全ファイルが型に合うこと（2.2.0）
 // 7. index.d.ts が再 export する型と、types.d.ts が export する型が一致する
 // 8. types.d.ts に定型コメント（referenced by / @minItems）が残っていない
 //
@@ -32,9 +33,12 @@ const SETTINGS = {
 };
 
 const INVALID = path.join(ROOT, "examples", "invalid");
+const EDITIONS = path.join(ROOT, "examples", "editions");
 
 // examples/invalid/ のうち、型では拒否できないもの。
-// どれも文字列の形（pattern）か数の範囲（minimum）の違反で、TypeScript の型には書けない（スキーマの検証に任せる）。
+// どれも、TypeScript の型には書けない約束の違反（スキーマの検証に任せる）。
+//   pattern（文字列の形）・minimum（数の範囲）・minLength（空の文字列）・uniqueItems（重複）・
+//   propertyNames（キーの形）・dependentRequired（note / notes があれば origin も要る）
 // これ以外の壊した見本は、型も拒否する。
 const TYPE_CANNOT_EXPRESS = [
   "index/file_chars_negative.json", // minimum
@@ -62,10 +66,34 @@ const TYPE_CANNOT_EXPRESS = [
   "part/table--cell_row_negative.json", // minimum
   "part/table--cell_row_span_0.json", // minimum
   "part/table--id.json", // pattern
+  // 版（edition・origin・note / notes）の違反（2.2.0）
+  "index/edition_base_empty.json", // minLength
+  "index/edition_created_at_date_only.json", // pattern
+  "index/edition_created_at_fraction.json", // pattern
+  "index/edition_created_at_no_offset.json", // pattern
+  "index/edition_created_at_no_seconds.json", // pattern
+  "index/edition_created_at_space.json", // pattern
+  "index/edition_editor_empty.json", // pattern
+  "index/edition_editor_hyphens_only.json", // pattern
+  "index/edition_editor_underscore.json", // pattern
+  "index/edition_editor_uppercase.json", // pattern
+  "index/edition_name_empty.json", // minLength
+  "index/edition_retired_ids_duplicate.json", // uniqueItems
+  "part/caption--note_no_origin.json", // dependentRequired
+  "part/figure--notes_key_leading_zero.json", // propertyNames
+  "part/figure--notes_key_letter.json", // propertyNames
+  "part/figure--notes_key_negative.json", // propertyNames
+  "part/figure--notes_no_origin.json", // dependentRequired
+  "part/figure--origin_edition_empty.json", // minLength
+  "part/list--item_sentence_note_no_origin.json", // dependentRequired
+  "part/paragraph--sentence_note_no_origin.json", // dependentRequired
+  "part/paragraph--sentence_origin_edition_empty.json", // minLength
+  "part/table--cell_note_no_origin.json", // dependentRequired
 ];
 
 let tmp;
 const exampleFiles = []; // [見本の相対パス, 生成した .ts]
+const editionFiles = []; // [examples/editions/ からの相対パス, 生成した .ts]
 const invalidFiles = []; // [examples/invalid/ からの相対パス, 生成した .ts]（別のプログラムで検査する）
 const diagnostics = {}; // 設定 → (ファイル → エラーの一覧)
 
@@ -90,6 +118,17 @@ function writeExampleSources() {
       exampleFiles.push([`${book}/${f}`, out]);
     }
   }
+  // examples/editions/<本>/<版>/
+  for (const book of readdirSync(EDITIONS).sort()) {
+    for (const edition of readdirSync(path.join(EDITIONS, book)).sort()) {
+      const dir = path.join(EDITIONS, book, edition);
+      for (const f of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
+        const type = f === "index.json" ? "StructureIndex" : "StructurePart";
+        const out = jsonToTs(path.join(dir, f), type, path.join(tmp, "editions", book, edition, f.replace(/\.json$/, ".ts")));
+        editionFiles.push([`${book}/${edition}/${f}`, out]);
+      }
+    }
+  }
   for (const sub of ["index", "part"]) {
     for (const f of readdirSync(path.join(INVALID, sub)).sort()) {
       const type = sub === "index" ? "StructureIndex" : "StructurePart";
@@ -104,6 +143,7 @@ function typecheck(name, settings, files = [
   INDEX_DTS,
   ...readdirSync(TEST_D).filter((f) => f.endsWith(".ts")).map((f) => path.join(TEST_D, f)),
   ...exampleFiles.map(([, f]) => f),
+  ...editionFiles.map(([, f]) => f),
 ]) {
   const program = ts.createProgram(files, {
     strict: true,
@@ -189,9 +229,24 @@ for (const setting of Object.keys(SETTINGS)) {
   test(`[${setting}] 知らないプロパティを足した要素も代入できる（test-d/unknown-properties.ts）`, () => {
     assert.deepEqual(errorsIn(setting, path.join(TEST_D, "unknown-properties.ts")), []);
   });
+
+  test(`[${setting}] 版の型（Edition・Origin・FigureOrigin、省略できる項目、origin.text の型）（test-d/editions.ts）`, () => {
+    assert.deepEqual(errorsIn(setting, path.join(TEST_D, "editions.ts")), []);
+  });
+
+  test(`[${setting}] examples/editions/ の全ファイルが StructureIndex / StructurePart に代入できる`, () => {
+    assert.ok(editionFiles.length >= 12, String(editionFiles.length));
+    const errors = editionFiles.flatMap(([name, f]) => errorsIn(setting, f).map((e) => `${name}: ${e}`));
+    assert.deepEqual(errors, []);
+  });
 }
 
-test("examples/invalid/ のうち、pattern と minimum の違反以外は、型も拒否する", () => {
+test("Edition・Origin・FigureOrigin が index.d.ts から export されている", () => {
+  const names = exportedNames(INDEX_DTS);
+  for (const n of ["Edition", "Origin", "FigureOrigin"]) assert.ok(names.includes(n), n);
+});
+
+test("examples/invalid/ のうち、型に書けない約束（TYPE_CANNOT_EXPRESS）の違反以外は、型も拒否する", () => {
   assert.ok(invalidFiles.length >= 69, String(invalidFiles.length));
   const accepted = invalidFiles.filter(([, f]) => errorsIn("invalid", f).length === 0).map(([n]) => n);
   // 一覧が増えたら型が弱くなった、減ったら型が強くなった（TYPE_CANNOT_EXPRESS を見直す）

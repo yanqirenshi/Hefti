@@ -97,6 +97,46 @@ structure/<版>/
 センテンス 1 つ、表のセル 1 つ、`source` の配列は、それぞれ 1 行に書きます。短い入れ子（目次の項目など）も 1 行です。それ以外は字下げします。
 手で直すときも、この書き方でなくてかまいません（JSON として読めればよい）。
 
+### 版（edition）
+
+`structure/` の下には、原本の `original` と、`original` を元に直した版（`01_ocr-fix` など）が並びます。
+直した版は、元の版と同じ形式で、次の情報が加わります（どれも省略可。`original` の形のデータは、そのまま通ります）。
+
+```
+structure/
+  original/        原本（edition を持たない）
+  01_ocr-fix/      original を元に直した版。index.json に edition がある
+  02_ocr-fix/      01_ocr-fix を元に直した版
+```
+
+**index.json の `edition`**
+
+| プロパティ | 内容 |
+|---|---|
+| `name` | 版の名前。フォルダの名前と同じ |
+| `base` | 元にした版の名前（例: `original`） |
+| `editor` | 版を作った作業の名前。英小文字・数字・ハイフン |
+| `created_at` | 版を作った日時（タイムゾーンつき。例: `2026-11-24T16:36:59+09:00`） |
+| `retired_ids` | 元の版にあって、この版では消した要素の ID（無ければ空） |
+| `retired_notes` | 消した理由（省略可）。キーは `retired_ids` にある ID、値は理由の文 |
+
+**要素の `origin`・`note`・`notes`**
+
+直した要素には、元の版のどこから来たかを `origin` に残します。
+付く要素は、センテンス・図表の説明（`caption`）・表のセル・図です（セクション・パラグラフ・リスト・リストの項目・表そのものには付きません）。
+
+```json
+{ "id": "p1.1", "text": "まえおきの段落です。",
+  "origin": { "edition": "original", "ids": ["p1.1"], "text": "まえおきの段落。" }, "note": "文末を直した" }
+```
+
+- `origin.edition`：元の版の名前。`origin.ids`：元の要素の ID。`origin.text`：元の本文（省略可）。
+- 足した文は、`ids` が空で `text` が無い。分けた文は、どれも元の文と同じ `origin` を持つ。
+- 表のセルの `origin.ids` は、表の ID。
+- 図の `origin.text` は、図の `text` と同じ、文字列の配列。
+- `note`：直した理由（空の文字列でもよい）。`origin` があるときだけ付く。
+- 図の `notes`：図の中の文字ごとの理由。キーは `text` の何番目か（0 から）で、`origin` があるときだけ付く。
+
 ### スキーマ
 
 形式は、JSON Schema（draft 2020-12）で定めてあります。
@@ -119,6 +159,17 @@ structure/<版>/
 - `section_ref` の先が無い、先の中身と合わない、2 か所から参照されている
 - どのファイルからも辿れないファイルがある
 - ID が `structure/<版>/` 全体で重複している
+
+版（edition）については、次のことも、読み込む側のプログラムが確かめます。
+
+- `edition.name` がフォルダの名前と同じ
+- `original` は `edition` を持たず、ほかの版は持つ
+- `retired_ids` の ID が、その版に残っていない
+- `retired_notes` のキーが、`retired_ids` にある ID
+- 図の `notes` のキーが、図の `text` の範囲内
+- `origin.edition` が `edition.base` と同じ
+- 表のセルの `origin.ids` が、表の ID
+- 版から次の版を作ると、`origin`・`note`・`notes` は消え、`retired_ids` は引き継ぎ、`retired_notes` は引き継がない
 
 ### 版を編集するときの ID の約束
 
@@ -183,6 +234,8 @@ import type { StructureIndex, StructurePart, BodyNode } from "@yanqirenshi/hefti
 | `StructurePart` | 分けたファイル。`FrontPart`（`id` が `null`、`body` は本文の要素）か `SectionPart`（`body` はセクション 1 つ） |
 | `BodyNode` | セクションの `children` に入る要素。`Section`・`SectionRef`・`Paragraph`・`List`・`Figure`・`Caption`・`Table` の共用体 |
 | `FrontNode` | `001_front.json` の `body` に入る要素（`BodyNode` からセクションと `SectionRef` を除いたもの） |
+| `Edition` | `index.json` の `edition`（省略可） |
+| `Origin` / `FigureOrigin` | センテンス・`Caption`・`Cell` の `origin`（本文は文字列）と、`Figure` の `origin`（本文は文字列の配列）。どれも省略可 |
 
 要素は `type` で絞り込めます（判別共用体）。
 `default` で `never` になるので、種類が増えたときに型検査で気づけます。
@@ -215,6 +268,11 @@ function elements(part: StructurePart) {
 - 型で表せない約束があります。ID の書式（`pattern`）、`sha256` の書式、`minimum` などです。たとえば `SectionId` は `string` で、`"s1.2"` も `"abc"` も型検査を通ります。
   これらは型検査では見つからず、スキーマの検証でだけ見つかります。
   外から受け取ったデータ（ファイルや通信で読んだ JSON）は、型を付けるだけでなく、スキーマで検証してください。
+- 版（`edition`）の約束にも、型で表せないものがあります。
+  - `note` や `notes` があれば `origin` が要る約束（`dependentRequired`）。型の上では、`note` と `origin` を別々に省略できます。
+  - 図の `notes` のキーの書式（`propertyNames`）、`retired_ids` の重複不可（`uniqueItems`）、`name`・`base` の空文字不可（`minLength`）。
+  - これらは、スキーマの検証で確かめてください。
+  - `created_at` の `pattern` は桁の形だけを見ています。13 月のようなありえない日時は拒否しません。日時として正しいかは、読む側で確かめてください。
 - 日本語の `description` は、JSDoc として残してあります。
 
 ## 使い方（npm を使わない言語）
@@ -267,6 +325,11 @@ Rust では、`include_str!` でスキーマをバイナリに埋め込み、`js
 | `deep_book` | 見出しが 7 段まで入れ子になる本 |
 | `merged_table_book` | 結合セル（`row_span` / `col_span`）を含む表 |
 
+`examples/editions/<本の名前>/` には、版の見本があります。
+`rich_book` の下に、`original/`（`examples/valid/rich_book` と同じ中身）と、original から作った `01_sample/`、さらにそこから作った `02_sample/` が並びます。
+版は、Melta で実際に作ったものです（手で書いていません）。
+センテンスの書き換え・足す・分ける・消す（理由あり・なし）、表のセル、図の文字、図表の説明の直しを含み、`02_sample` には、元の版が `01_sample` になる `origin` があります。
+
 `examples/invalid/` には、スキーマに通らない見本があります。
 `sized_book` を 1 か所だけ壊したもので、1 ファイルに違反が 1 つです。
 ファイル名が違反の内容を表します。
@@ -276,7 +339,7 @@ Rust では、`include_str!` でスキーマをバイナリに埋め込み、`js
 | `index/` | `structure-index.schema.json` | `<違反>.json`（例: `no_sha256.json`、`toc_level_0.json`） |
 | `part/` | `structure-part.schema.json` | `<要素の種類>--<違反>.json`（例: `paragraph--no_sentences.json`）。ファイル全体の違反は `file_<違反>.json` |
 
-ほかの言語の実装では、`examples/valid/` がすべて通り、`examples/invalid/` がすべて拒否されることを確かめてください。
+ほかの言語の実装では、`examples/valid/` と `examples/editions/` がすべて通り、`examples/invalid/` がすべて拒否されることを確かめてください。
 
 ## 開発
 
@@ -294,6 +357,26 @@ node scripts/build-invalid.mjs    # examples/valid/sized_book から examples/in
 
 `examples/invalid/` は生成したものをコミットしています。
 壊し方を変えるときは `scripts/build-invalid.mjs` を直して作り直してください（作り直し忘れは `npm test` が見つけます）。
+
+`examples/editions/` を作り直すときは、Melta で版を作ります（`<出力フォルダ>/structure/original/` に `examples/valid/rich_book` を写しておく）。
+
+```sh
+melta new <出力フォルダ> --from original --editor sample                  # → 01_sample
+melta set-text <出力フォルダ> 01_sample p1.1 --text "まえおきの段落です。" --note "文末を直した"
+melta set-text <出力フォルダ> 01_sample p2.1 --text "章のはじめの段落。"
+melta insert   <出力フォルダ> 01_sample --after p2.1 --text "足した文。" --note "説明を足した"
+melta split    <出力フォルダ> 01_sample p3.1 --text "彼は「行こう。" --text "もう時間だ。」と言った。" --note "文を分けた"
+melta delete   <出力フォルダ> 01_sample p3.2 --note "重複のため消した"
+melta delete   <出力フォルダ> 01_sample p2.3
+melta set-text <出力フォルダ> 01_sample t1 --cell 0,0 --text "見出しＡ" --note "全角に直した"
+melta set-text <出力フォルダ> 01_sample f1 --index 0 --text "図の中の文字列" --note "欠けを補った"
+melta set-text <出力フォルダ> 01_sample c1 --text "図1 テストの図（改）" --note "キャプションを直した"
+melta new <出力フォルダ> --from 01_sample --editor sample                 # → 02_sample
+melta set-text <出力フォルダ> 02_sample p1.1 --text "まえおきの段落です。再び直した。" --note "01 の文を直した"
+melta check <出力フォルダ> 02_sample
+```
+
+できた `structure/original`・`01_sample`・`02_sample` を `examples/editions/rich_book/` に写します（改行は LF。`created_at` は作ったときの値のままでよい）。
 
 ## ライセンス
 

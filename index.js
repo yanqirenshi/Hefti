@@ -141,6 +141,9 @@ export const structureIndexSchema = {
       "items": {
         "$ref": "#/$defs/tocNode"
       }
+    },
+    "edition": {
+      "$ref": "#/$defs/edition"
     }
   },
   "required": [
@@ -193,6 +196,55 @@ export const structureIndexSchema = {
         "title",
         "file",
         "children"
+      ]
+    },
+    "edition": {
+      "type": "object",
+      "description": "この版の情報。original（OCR の結果から作る原本）には無く、original を元に直した版にある。どの版を元に、だれが、いつ作ったかと、元の版から消した ID を持つ。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。",
+      "properties": {
+        "name": {
+          "description": "版の名前。structure/ の下のフォルダの名前と同じ（例: 01_ocr-fix）。",
+          "type": "string",
+          "minLength": 1
+        },
+        "base": {
+          "description": "元にした版の名前（例: original）。要素の origin.edition は、この版を指す。",
+          "type": "string",
+          "minLength": 1
+        },
+        "editor": {
+          "description": "版を作った作業の名前。英小文字・数字・ハイフンで書く（ハイフン以外を 1 文字以上）。",
+          "type": "string",
+          "pattern": "^[a-z0-9-]*[a-z0-9][a-z0-9-]*$"
+        },
+        "created_at": {
+          "description": "版を作った日時（タイムゾーンつき。例: 2026-11-24T16:36:59+09:00）。",
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "retired_ids": {
+          "description": "元の版にあって、この版では消した要素の ID の一覧（無ければ空）。版から次の版を作るときは引き継ぐ。",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "description": "消した要素の ID。",
+            "type": "string"
+          }
+        },
+        "retired_notes": {
+          "description": "消した理由。キーは retired_ids にある ID、値は理由の文。次の版には引き継がない。",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "base",
+        "editor",
+        "created_at",
+        "retired_ids"
       ]
     }
   }
@@ -330,12 +382,24 @@ export const structurePartSchema = {
         "text": {
           "description": "センテンスの本文。文末の記号（。！？）のほか、区切りの後ろの空白や改行を末尾に含むことがある。",
           "type": "string"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "note": {
+          "description": "このセンテンスを元の版から直した理由。origin があるときだけ付く。空の文字列でもよい。",
+          "type": "string"
         }
       },
       "required": [
         "id",
         "text"
-      ]
+      ],
+      "dependentRequired": {
+        "note": [
+          "origin"
+        ]
+      }
     },
     "section": {
       "type": "object",
@@ -548,6 +612,19 @@ export const structurePartSchema = {
         },
         "source": {
           "$ref": "#/$defs/source"
+        },
+        "origin": {
+          "$ref": "#/$defs/figureOrigin"
+        },
+        "notes": {
+          "description": "図の中の文字ごとの、直した理由。キーは text の何番目か（0 から）、値は理由の文。origin があるときだけ付く。",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -556,7 +633,12 @@ export const structurePartSchema = {
         "src",
         "text",
         "source"
-      ]
+      ],
+      "dependentRequired": {
+        "notes": [
+          "origin"
+        ]
+      }
     },
     "caption": {
       "type": "object",
@@ -577,6 +659,13 @@ export const structurePartSchema = {
         },
         "source": {
           "$ref": "#/$defs/source"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "note": {
+          "description": "この図表の説明を元の版から直した理由。origin があるときだけ付く。空の文字列でもよい。",
+          "type": "string"
         }
       },
       "required": [
@@ -584,7 +673,12 @@ export const structurePartSchema = {
         "id",
         "text",
         "source"
-      ]
+      ],
+      "dependentRequired": {
+        "note": [
+          "origin"
+        ]
+      }
     },
     "table": {
       "type": "object",
@@ -645,6 +739,13 @@ export const structurePartSchema = {
               "text": {
                 "description": "セルの本文。",
                 "type": "string"
+              },
+              "origin": {
+                "$ref": "#/$defs/origin"
+              },
+              "note": {
+                "description": "このセルを元の版から直した理由。origin があるときだけ付く。空の文字列でもよい。",
+                "type": "string"
               }
             },
             "required": [
@@ -653,7 +754,12 @@ export const structurePartSchema = {
               "row_span",
               "col_span",
               "text"
-            ]
+            ],
+            "dependentRequired": {
+              "note": [
+                "origin"
+              ]
+            }
           }
         },
         "source": {
@@ -687,6 +793,64 @@ export const structurePartSchema = {
         {
           "$ref": "#/$defs/table"
         }
+      ]
+    },
+    "origin": {
+      "type": "object",
+      "description": "この要素が、元の版のどの要素から来たか。edition は元の版の名前、ids は元の要素の ID（足した文は空）、text は元の本文（足した文では付けない）。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。",
+      "properties": {
+        "edition": {
+          "description": "元の版の名前（index.json の edition.base と同じ）。",
+          "type": "string",
+          "minLength": 1
+        },
+        "ids": {
+          "description": "元の版の要素の ID の一覧。足した文は空。分けた文は、元の文の ID を持つ。表のセルでは、表の ID。",
+          "type": "array",
+          "items": {
+            "description": "元の版の要素の ID。",
+            "type": "string"
+          }
+        },
+        "text": {
+          "description": "元の版の本文。足した文では付けない。",
+          "type": "string"
+        }
+      },
+      "required": [
+        "edition",
+        "ids"
+      ]
+    },
+    "figureOrigin": {
+      "type": "object",
+      "description": "図が、元の版のどの図から来たか。origin と同じ形だが、図の text が配列なので、text も文字列の配列になる。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。",
+      "properties": {
+        "edition": {
+          "description": "元の版の名前（index.json の edition.base と同じ）。",
+          "type": "string",
+          "minLength": 1
+        },
+        "ids": {
+          "description": "元の版の図の ID の一覧。",
+          "type": "array",
+          "items": {
+            "description": "元の版の要素の ID。",
+            "type": "string"
+          }
+        },
+        "text": {
+          "description": "元の版の図の中の文字（図の text と同じ、文字列の配列）。",
+          "type": "array",
+          "items": {
+            "description": "図の中の 1 まとまりの文字。",
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "edition",
+        "ids"
       ]
     }
   }

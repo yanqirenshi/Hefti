@@ -47,6 +47,7 @@ export interface StructureIndex {
    * 全セクションの目次（最上位のセクションから始まる木）。
    */
   toc: TocNode[];
+  edition?: Edition;
   [k: string]: unknown;
 }
 /**
@@ -124,6 +125,40 @@ export interface TocNode {
    * 子セクションの目次の項目。
    */
   children: TocNode[];
+  [k: string]: unknown;
+}
+/**
+ * この版の情報。original（OCR の結果から作る原本）には無く、original を元に直した版にある。どの版を元に、だれが、いつ作ったかと、元の版から消した ID を持つ。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。
+ */
+export interface Edition {
+  /**
+   * 版の名前。structure/ の下のフォルダの名前と同じ（例: 01_ocr-fix）。
+   */
+  name: string;
+  /**
+   * 元にした版の名前（例: original）。要素の origin.edition は、この版を指す。
+   */
+  base: string;
+  /**
+   * 版を作った作業の名前。英小文字・数字・ハイフンで書く（ハイフン以外を 1 文字以上）。
+   */
+  editor: string;
+  /**
+   * 版を作った日時（タイムゾーンつき。例: 2026-11-24T16:36:59+09:00）。
+   */
+  created_at: string;
+  /**
+   * 元の版にあって、この版では消した要素の ID の一覧（無ければ空）。版から次の版を作るときは引き継ぐ。
+   *
+   * Items: 消した要素の ID。
+   */
+  retired_ids: string[];
+  /**
+   * 消した理由。キーは retired_ids にある ID、値は理由の文。次の版には引き継がない。
+   */
+  retired_notes?: {
+    [k: string]: string;
+  };
   [k: string]: unknown;
 }
 
@@ -215,6 +250,31 @@ export interface Sentence {
    * センテンスの本文。文末の記号（。！？）のほか、区切りの後ろの空白や改行を末尾に含むことがある。
    */
   text: string;
+  origin?: Origin;
+  /**
+   * このセンテンスを元の版から直した理由。origin があるときだけ付く。空の文字列でもよい。
+   */
+  note?: string;
+  [k: string]: unknown;
+}
+/**
+ * この要素が、元の版のどの要素から来たか。edition は元の版の名前、ids は元の要素の ID（足した文は空）、text は元の本文（足した文では付けない）。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。
+ */
+export interface Origin {
+  /**
+   * 元の版の名前（index.json の edition.base と同じ）。
+   */
+  edition: string;
+  /**
+   * 元の版の要素の ID の一覧。足した文は空。分けた文は、元の文の ID を持つ。表のセルでは、表の ID。
+   *
+   * Items: 元の版の要素の ID。
+   */
+  ids: string[];
+  /**
+   * 元の版の本文。足した文では付けない。
+   */
+  text?: string;
   [k: string]: unknown;
 }
 /**
@@ -274,6 +334,35 @@ export interface Figure {
    */
   text: string[];
   source: Source;
+  origin?: FigureOrigin;
+  /**
+   * 図の中の文字ごとの、直した理由。キーは text の何番目か（0 から）、値は理由の文。origin があるときだけ付く。
+   */
+  notes?: {
+    [k: string]: string;
+  };
+  [k: string]: unknown;
+}
+/**
+ * 図が、元の版のどの図から来たか。origin と同じ形だが、図の text が配列なので、text も文字列の配列になる。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。
+ */
+export interface FigureOrigin {
+  /**
+   * 元の版の名前（index.json の edition.base と同じ）。
+   */
+  edition: string;
+  /**
+   * 元の版の図の ID の一覧。
+   *
+   * Items: 元の版の要素の ID。
+   */
+  ids: string[];
+  /**
+   * 元の版の図の中の文字（図の text と同じ、文字列の配列）。
+   *
+   * Items: 図の中の 1 まとまりの文字。
+   */
+  text?: string[];
   [k: string]: unknown;
 }
 /**
@@ -293,6 +382,11 @@ export interface Caption {
    */
   text: string;
   source: Source;
+  origin?: Origin;
+  /**
+   * この図表の説明を元の版から直した理由。origin があるときだけ付く。空の文字列でもよい。
+   */
+  note?: string;
   [k: string]: unknown;
 }
 /**
@@ -346,6 +440,11 @@ export interface Cell {
    * セルの本文。
    */
   text: string;
+  origin?: Origin;
+  /**
+   * このセルを元の版から直した理由。origin があるときだけ付く。空の文字列でもよい。
+   */
+  note?: string;
   [k: string]: unknown;
 }
 /**
