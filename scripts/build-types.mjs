@@ -23,11 +23,14 @@ index.properties.pages.items.properties.decorations.items.title = "Decoration";
 index.properties.files.items.title = "FileEntry";
 index.$defs.tocNode.title = "TocNode";
 index.$defs.sectionId.title = "SectionId";
+index.$defs.edition.title = "Edition";
 
 // ---- structure-part ----
 const part = load("schema/structure-part.schema.json");
 const defs = part.$defs;
 defs.sectionId.title = "SectionId";
+defs.origin.title = "Origin";
+defs.figureOrigin.title = "FigureOrigin";
 defs.source.title = "Source";
 defs.sentence.title = "Sentence";
 defs.section.title = "Section";
