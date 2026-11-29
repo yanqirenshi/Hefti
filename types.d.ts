@@ -18,15 +18,15 @@ export interface StructureIndex {
    */
   title: string;
   /**
-   * 元になった book.json の情報。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。
+   * 原本の元になったデータの情報。知らないプロパティは許します。後工程が要素に情報を足して別の JSON にできるようにするためです（additionalProperties は false にしません）。
    */
   source: {
     /**
-     * 元になったファイル名（book.json）。
+     * 元になったファイルの名前。原本を作る道具が決める（Tyggja は book.json）。
      */
     book: string;
     /**
-     * structure を作ったときの book.json の SHA-256（16 進 64 文字）。今の book.json と比べて、手直しが反映されているかを確かめる。
+     * 原本を作ったときの、元になったファイル（source.book）の SHA-256（16 進 64 文字）。今のファイルと比べて、原本を作った後に元のデータが変わっていないかを確かめる。
      */
     sha256: string;
     [k: string]: unknown;
@@ -55,7 +55,7 @@ export interface StructureIndex {
  */
 export interface PageInfo {
   /**
-   * ページ ID。p<PDF のページ番号>_<見開きの何番目か>（例: p006_1）。body の source はこの ID を使う。
+   * ページ ID。p<番号>_<番号>（例: p006_1）。スキャンした本では、p<PDF のページ番号>_<見開きの何番目か>。ページを持たない元データでは、原本を作る道具が区切りを決めて番号を振る。body の source はこの ID を使う。
    */
   id: string;
   /**
@@ -171,7 +171,7 @@ export type StructurePart = FrontPart | SectionPart;
  */
 export type FrontNode = Paragraph | List | Figure | Caption | Table;
 /**
- * 元の本のどこから来たかを辿る参照の一覧。各要素は「ページID#ブロック番号」（例: p006_1#2）で、ページID は book.json の pages[].id、ブロック番号はそのページの blocks の位置（0 から）。ページをまたいでつないだ段落は、複数の参照を持つ。
+ * 元のデータのどこから来たかを辿る参照の一覧。各要素は「ページID#ブロック番号」（例: p006_1#2）で、ページID は index.json の pages[].id、ブロック番号はそのページの中で元のデータの何番目のまとまりか（0 から）。数え方は、原本を作る道具が決める（Tyggja は、book.json のそのページの blocks の位置）。ページをまたいでつないだ段落は、複数の参照を持つ。
  *
  * Items: ページID#ブロック番号
  */
