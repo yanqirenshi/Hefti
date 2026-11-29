@@ -92,6 +92,135 @@ export const PART_BREAKS = [
   "caption:no_source",
 ];
 
+// ---------------------------------------------------------------- 版（edition・origin・note）の違反（2.2.0 で追加）
+// 元の sized_book には版の情報が無いので、まず正しい edition / origin / note を足し（prepare）、
+// そこから 1 か所だけ壊す（break）。prepare だけを当てたものはスキーマを通る（test/edition-breaks.test.mjs）。
+// expect は、壊した箇所で出るはずのエラー: [instancePath の末尾, ajv の keyword]。
+
+/** 正しい edition（examples/editions/ の版と同じ形） */
+export const EDITION = () => ({
+  name: "01_fix",
+  base: "original",
+  editor: "ocr-fix",
+  created_at: "2026-11-24T16:36:59+09:00",
+  retired_ids: ["p2.3"],
+  retired_notes: { "p2.3": "重複のため消した" },
+});
+/** 正しい origin（センテンス・キャプション・セル） */
+export const ORIGIN = () => ({ edition: "original", ids: ["p1.1"], text: "元の文。" });
+/** 正しい origin（図。text は文字列の配列） */
+export const FIGURE_ORIGIN = () => ({ edition: "original", ids: ["f1"], text: ["元の図の文字"] });
+
+const ed = (fn, expect) => ({ break: (index) => fn(index.edition), expect });
+export const EDITION_INDEX_CASES = {
+  edition_string: { break: (index) => set(index, "edition", "01_fix"), expect: ["/edition", "type"] },
+  edition_no_name: ed((e) => del(e, "name"), ["/edition", "required"]),
+  edition_no_base: ed((e) => del(e, "base"), ["/edition", "required"]),
+  edition_no_editor: ed((e) => del(e, "editor"), ["/edition", "required"]),
+  edition_no_created_at: ed((e) => del(e, "created_at"), ["/edition", "required"]),
+  edition_no_retired_ids: ed((e) => del(e, "retired_ids"), ["/edition", "required"]),
+  edition_name_empty: ed((e) => set(e, "name", ""), ["/edition/name", "minLength"]),
+  edition_name_number: ed((e) => set(e, "name", 1), ["/edition/name", "type"]),
+  edition_base_empty: ed((e) => set(e, "base", ""), ["/edition/base", "minLength"]),
+  edition_base_number: ed((e) => set(e, "base", 1), ["/edition/base", "type"]),
+  edition_editor_uppercase: ed((e) => set(e, "editor", "OCR-fix"), ["/edition/editor", "pattern"]),
+  edition_editor_underscore: ed((e) => set(e, "editor", "ocr_fix"), ["/edition/editor", "pattern"]),
+  edition_editor_hyphens_only: ed((e) => set(e, "editor", "---"), ["/edition/editor", "pattern"]),
+  edition_editor_empty: ed((e) => set(e, "editor", ""), ["/edition/editor", "pattern"]),
+  edition_editor_number: ed((e) => set(e, "editor", 1), ["/edition/editor", "type"]),
+  edition_created_at_no_offset: ed((e) => set(e, "created_at", "2026-11-24T16:36:59"), ["/edition/created_at", "pattern"]),
+  edition_created_at_fraction: ed((e) => set(e, "created_at", "2026-11-24T16:36:59.123+09:00"), ["/edition/created_at", "pattern"]),
+  edition_created_at_date_only: ed((e) => set(e, "created_at", "2026-11-24"), ["/edition/created_at", "pattern"]),
+  edition_created_at_no_seconds: ed((e) => set(e, "created_at", "2026-11-24T16:36+09:00"), ["/edition/created_at", "pattern"]),
+  edition_created_at_space: ed((e) => set(e, "created_at", "2026-11-24 16:36:59+09:00"), ["/edition/created_at", "pattern"]),
+  edition_created_at_number: ed((e) => set(e, "created_at", 1764000000), ["/edition/created_at", "type"]),
+  edition_retired_ids_duplicate: ed((e) => set(e, "retired_ids", ["p2.3", "p2.3"]), ["/edition/retired_ids", "uniqueItems"]),
+  edition_retired_ids_number_item: ed((e) => set(e, "retired_ids", ["p2.3", 1]), ["/edition/retired_ids/1", "type"]),
+  edition_retired_ids_string: ed((e) => set(e, "retired_ids", "p2.3"), ["/edition/retired_ids", "type"]),
+  edition_retired_notes_number_value: ed((e) => set(e.retired_notes, "p2.3", 1), ["/edition/retired_notes/p2.3", "type"]),
+  edition_retired_notes_string: ed((e) => set(e, "retired_notes", "重複のため消した"), ["/edition/retired_notes", "type"]),
+};
+
+/** edition の違反の prepare: 正しい edition を足す（edition_string も、足してから壊す） */
+export function prepareIndex(index) {
+  index.edition = EDITION();
+}
+
+// part の違反。target は要素（first で見つけたもの）から、origin / note を足す先を選ぶ。
+// prepare は正しいものを足す。break は 1 か所だけ壊す。
+const sentenceOf = (n) => n.sentences[0];
+const itemSentenceOf = (n) => n.items[0].sentences[0];
+const self = (n) => n;
+const cellOf = (n) => n.cells[0];
+const withOrigin = (o) => { o.origin = ORIGIN(); };
+const withNote = (o) => { o.origin = ORIGIN(); o.note = "直した"; };
+const withFigureOrigin = (o) => { o.origin = FIGURE_ORIGIN(); };
+const withNotes = (o) => { o.origin = FIGURE_ORIGIN(); o.notes = { 0: "欠けを補った" }; };
+const nothing = () => {};
+
+const originCases = (prefix, target, at) => ({
+  [`${prefix}origin_string`]: { target, prepare: withOrigin, break: (o) => set(o, "origin", "original"), expect: [`${at}/origin`, "type"] },
+  [`${prefix}origin_no_edition`]: { target, prepare: withOrigin, break: (o) => del(o.origin, "edition"), expect: [`${at}/origin`, "required"] },
+  [`${prefix}origin_edition_empty`]: { target, prepare: withOrigin, break: (o) => set(o.origin, "edition", ""), expect: [`${at}/origin/edition`, "minLength"] },
+  [`${prefix}origin_edition_number`]: { target, prepare: withOrigin, break: (o) => set(o.origin, "edition", 1), expect: [`${at}/origin/edition`, "type"] },
+  [`${prefix}origin_no_ids`]: { target, prepare: withOrigin, break: (o) => del(o.origin, "ids"), expect: [`${at}/origin`, "required"] },
+  [`${prefix}origin_ids_string`]: { target, prepare: withOrigin, break: (o) => set(o.origin, "ids", "p1.1"), expect: [`${at}/origin/ids`, "type"] },
+  [`${prefix}origin_ids_number_item`]: { target, prepare: withOrigin, break: (o) => set(o.origin, "ids", [1]), expect: [`${at}/origin/ids/0`, "type"] },
+  [`${prefix}origin_text_array`]: { target, prepare: withOrigin, break: (o) => set(o.origin, "text", ["元の文。"]), expect: [`${at}/origin/text`, "type"] },
+});
+const noteCases = (prefix, target, at) => ({
+  [`${prefix}note_no_origin`]: { target, prepare: nothing, break: (o) => { o.note = "直した"; }, expect: [at, "dependentRequired"] },
+  [`${prefix}note_number`]: { target, prepare: withNote, break: (o) => set(o, "note", 1), expect: [`${at}/note`, "type"] },
+});
+
+export const EDITION_PART_CASES = {
+  // パラグラフのセンテンス（origin の形はここで一通り確かめる）
+  ...Object.fromEntries(Object.entries({ ...noteCases("sentence_", sentenceOf, "/sentences/0"), ...originCases("sentence_", sentenceOf, "/sentences/0") }).map(([k, v]) => [`paragraph:${k}`, v])),
+  // リストの項目の中のセンテンス（同じセンテンスの定義が使われる）
+  "list:item_sentence_note_no_origin": noteCases("", itemSentenceOf, "/items/0/sentences/0").note_no_origin,
+  "list:item_sentence_note_number": noteCases("", itemSentenceOf, "/items/0/sentences/0").note_number,
+  "list:item_sentence_origin_no_ids": originCases("", itemSentenceOf, "/items/0/sentences/0").origin_no_ids,
+  "list:item_sentence_origin_text_array": originCases("", itemSentenceOf, "/items/0/sentences/0").origin_text_array,
+  // キャプション
+  "caption:note_no_origin": noteCases("", self, "").note_no_origin,
+  "caption:note_number": noteCases("", self, "").note_number,
+  "caption:origin_no_edition": originCases("", self, "").origin_no_edition,
+  "caption:origin_ids_string": originCases("", self, "").origin_ids_string,
+  "caption:origin_text_array": originCases("", self, "").origin_text_array,
+  // 表のセル
+  "table:cell_note_no_origin": noteCases("", cellOf, "/cells/0").note_no_origin,
+  "table:cell_note_number": noteCases("", cellOf, "/cells/0").note_number,
+  "table:cell_origin_no_edition": originCases("", cellOf, "/cells/0").origin_no_edition,
+  "table:cell_origin_ids_string": originCases("", cellOf, "/cells/0").origin_ids_string,
+  "table:cell_origin_text_array": originCases("", cellOf, "/cells/0").origin_text_array,
+  // 図（origin は figureOrigin、直した理由は notes）
+  "figure:notes_no_origin": { target: self, prepare: nothing, break: (o) => { o.notes = { 0: "欠けを補った" }; }, expect: ["", "dependentRequired"] },
+  "figure:notes_string": { target: self, prepare: withNotes, break: (o) => set(o, "notes", "欠けを補った"), expect: ["/notes", "type"] },
+  "figure:notes_key_letter": { target: self, prepare: withNotes, break: (o) => { o.notes = { a: "欠けを補った" }; }, expect: ["/notes", "propertyNames"] },
+  "figure:notes_key_leading_zero": { target: self, prepare: withNotes, break: (o) => { o.notes = { "01": "欠けを補った" }; }, expect: ["/notes", "propertyNames"] },
+  "figure:notes_key_negative": { target: self, prepare: withNotes, break: (o) => { o.notes = { "-1": "欠けを補った" }; }, expect: ["/notes", "propertyNames"] },
+  "figure:notes_value_number": { target: self, prepare: withNotes, break: (o) => set(o.notes, "0", 1), expect: ["/notes/0", "type"] },
+  "figure:origin_string": { target: self, prepare: withFigureOrigin, break: (o) => set(o, "origin", "original"), expect: ["/origin", "type"] },
+  "figure:origin_no_edition": { target: self, prepare: withFigureOrigin, break: (o) => del(o.origin, "edition"), expect: ["/origin", "required"] },
+  "figure:origin_edition_empty": { target: self, prepare: withFigureOrigin, break: (o) => set(o.origin, "edition", ""), expect: ["/origin/edition", "minLength"] },
+  "figure:origin_no_ids": { target: self, prepare: withFigureOrigin, break: (o) => del(o.origin, "ids"), expect: ["/origin", "required"] },
+  "figure:origin_ids_string": { target: self, prepare: withFigureOrigin, break: (o) => set(o.origin, "ids", "f1"), expect: ["/origin/ids", "type"] },
+  "figure:origin_text_string": { target: self, prepare: withFigureOrigin, break: (o) => set(o.origin, "text", "元の図の文字"), expect: ["/origin/text", "type"] },
+  "figure:origin_text_number_item": { target: self, prepare: withFigureOrigin, break: (o) => set(o.origin, "text", [1]), expect: ["/origin/text/0", "type"] },
+};
+
+/** part の版の違反の prepare。正しい origin / note を足した要素の、[ファイル名, 足した先] を返す。 */
+export function preparePart(parts, how) {
+  const c = EDITION_PART_CASES[how];
+  const [name, n] = first(parts, how.split(":")[0]);
+  const target = c.target(n);
+  c.prepare(target);
+  return [name, target];
+}
+
+INDEX_BREAKS.push(...Object.keys(EDITION_INDEX_CASES));
+PART_BREAKS.push(...Object.keys(EDITION_PART_CASES));
+
 /** 違反の名前 → 見本のファイル名（":" は Windows のファイル名に使えないので "--" にする） */
 export const fileNameOf = (how) => `${how.replace(":", "--")}.json`;
 
@@ -130,6 +259,10 @@ function set(obj, key, value) {
 }
 
 export function mutateIndex(index, how) {
+  if (how in EDITION_INDEX_CASES) {
+    prepareIndex(index);
+    return EDITION_INDEX_CASES[how].break(index);
+  }
   const page = index.pages[0];
   switch (how) {
     case "no_version": return del(index, "version");
@@ -157,6 +290,11 @@ export function mutateIndex(index, how) {
 
 /** 分けたファイルの 1 つを壊す。壊したファイル名を返す。 */
 export function mutatePart(parts, how) {
+  if (how in EDITION_PART_CASES) {
+    const [name, target] = preparePart(parts, how);
+    EDITION_PART_CASES[how].break(target);
+    return name;
+  }
   if (how.startsWith("file_")) {
     const data = parts[FILE_TARGET];
     switch (how) {
