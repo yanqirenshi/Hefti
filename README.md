@@ -52,7 +52,7 @@ structure/<版>/
 }
 ```
 
-- `source.sha256`：原本の元になったデータ（`source.book` のファイル）のハッシュです。
+- `source.sha256`：原本の元になったデータ（`source.book` のファイル）のハッシュです。`source.book` は原本を作る道具が決める名前です（Tyggja は `book.json`）。
 - `split_chars`：分けるときに使った上限（1 ファイルの JSON の文字数）です。
 - `pages`：柱・ノンブル（header / footer / index）は本文に入れず、`pages[].decorations` に残します。`status` は `ok` または `ocr_failed` です。
 - `files`：ファイルの一覧で、読み順です。`id` はファイルの先頭のセクションの ID（001_front.json は `null`）、`chars` は本文の文字数（空白を除く）、`json_chars` はそのファイルの JSON の文字数です。
@@ -86,7 +86,7 @@ structure/<版>/
 - `section_ref`：子セクションが別のファイルに分けてあることを示す印です。`file` の先のファイルの `body` の先頭が、その子セクションです。
 - `001_front.json` は `id` が `null`、`ancestors` が空で、`body` に本文の要素が直接並びます。
 - `figures` の画像：`figure` の `src`（例: `figures/p008_1_0.png`）は、`<出力フォルダ>` からの相対パスです。`structure/original/` から見ると `../../figures/p008_1_0.png` になります。
-- `source`：`<ページID>#<そのページの book.json の blocks の番号>`。元の本のどこから来たかを辿れます。ページをまたぐ段落は複数になります。
+- `source`：`<ページID>#<ブロック番号>`。ページ ID は index.json の `pages[].id`、ブロック番号はそのページの中で元のデータの何番目のまとまりか（0 から）です。数え方は原本を作る道具が決めます（Tyggja は、book.json のそのページの `blocks` の位置）。元のデータのどこから来たかを辿れます。ページをまたぐ段落は複数になります。
 - パラグラフに `text` はありません。センテンスが唯一の正本で、HTML などにするときはセンテンスを連結して段落にします。
 - センテンスの `text` を連結すると、元の段落になります（区切りの後ろの改行や空白は、前のセンテンスの末尾に含めます）。
 - ID は出現順の連番です（`s1` / `s1.1` / `p12` / `p12.3` / `l1.1.1` / `f1` / `t1` / `c1`）。ID は原本を作り直すと変わります。
